@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Vote Blockchain</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/web3/1.7.0/web3.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .navbar {
+            background: white;
+            padding: 20px 40px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .navbar-brand {
+            font-size: 24px;
+            font-weight: bold;
+            color: #667eea;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .navbar-user {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+        
+        .user-info {
+            text-align: right;
+        }
+        
+        .user-name {
+            font-weight: bold;
+            color: #333;
+            font-size: 16px;
+        }
+        
+        .user-role {
+            font-size: 12px;
+            color: white;
+            background: #ffd700;
+            padding: 4px 12px;
+            border-radius: 12px;
+            display: inline-block;
+            margin-top: 5px;
+            font-weight: bold;
+        }
+        
+        .btn-logout {
+            padding: 10px 20px;
+            background: #f44336;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        
+        .btn-logout:hover {
+            background: #d32f2f;
+            transform: translateY(-2px);
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 30px;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        
+        .stat-card {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            text-align: center;
+            transition: all 0.3s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+        }
+        
+        .stat-icon {
+            font-size: 48px;
+            margin-bottom: 10px;
+        }
+        
+        .stat-value {
+            font-size: 36px;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+        
+        .stat-label {
+            color: #666;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px;
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+        
+        h2 {
+            color: #333;
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        
+        button {
+            background: #667eea;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-full {
+            width: 100%;
+        }
+        
+        .btn-danger {
+            background: #f44336;
+        }
+        
+        .btn-danger:hover {
+            background: #d32f2f;
+        }
+        
+        .btn-warning {
+            background: #ff9800;
+        }
+        
+        .btn-warning:hover {
+            background: #f57c00;
+        }
+        
+        .btn-success {
+            background: #4CAF50;
+        }
+        
+        .btn-success:hover {
+            background: #45a049;
+        }
+        
+        .candidates-list {
+            display: grid;
+            gap: 15px;
+        }
+        
+        .candidate-item {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 2px solid #e9ecef;
+            transition: all 0.3s;
+        }
+        
+        .candidate-item:hover {
+            border-color: #667eea;
+            transform: translateX(5px);
+        }
+        
+        .candidate-info h3 {
+            color: #333;
+            margin-bottom: 5px;
+        }
+        
+        .candidate-votes {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .alert {
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            animation: slideDown 0.3s ease-out;
+        }
+        
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .alert-success {
+            background: #d4edda;
+            color: #155724;
+            border-left: 4px solid #28a745;
+        }
+        
+        .alert-error {
+            background: #f8d7da;
+            color: #721c24;
+            border-left: 4px solid #dc3545;
+        }
+        
+        .alert-info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border-left: 4px solid #17a2b8;
+        }
+        
+        .wallet-section {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .wallet-connected {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            color: #28a745;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        
+        .wallet-address {
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            color: #666;
+            background: white;
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #999;
+        }
+        
+        .empty-state-icon {
+            font-size: 64px;
+            margin-bottom: 15px;
+        }
+        
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        
+        .action-buttons button {
+            flex: 1;
+            min-width: 200px;
+        }
+        
+        @media (max-width: 768px) {
+            .navbar {
+                flex-direction: column;
+                gap: 15px;
+                padding: 15px 20px;
+            }
+            
+            .container {
+                padding: 15px;
+            }
+            
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .action-buttons {
+                flex-direction: column;
+            }
+            
+            .action-buttons button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-brand">
+            <span>🗳️</span>
+            <span>Vote Blockchain - Administration</span>
+        </div>
+        <div class="navbar-user">
+            <div class="user-info">
+                <div class="user-name" id="userName">Chargement...</div>
+                <div class="user-role">👑 Administrateur</div>
+            </div>
+            <button class="btn-logout" onclick="logout()">Déconnexion</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div id="alerts"></div>
+
+        <!-- Statistiques -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon">👥</div>
+                <div class="stat-value" id="totalVoters">0</div>
+                <div class="stat-label">Votants Inscrits</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🎯</div>
+                <div class="stat-value" id="totalCandidates">0</div>
+                <div class="stat-label">Candidats</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">✅</div>
+                <div class="stat-value" id="totalVotes">0</div>
+                <div class="stat-label">Votes Enregistrés</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📊</div>
+                <div class="stat-value" id="votingStatus">Inactif</div>
+                <div class="stat-label">Statut du Vote</div>
+            </div>
+        </div>
+
+        <!-- Connexion Wallet -->
+        <div class="card">
+            <div class="card-header">
+                <h2>🔗 Connexion Blockchain</h2>
+            </div>
+            <div class="wallet-section">
+                <div id="walletStatus">
+                    <p style="color: #666; margin-bottom: 15px;">
+                        Connectez votre wallet MetaMask pour interagir avec le smart contract
+                    </p>
+                </div>
+                <button onclick="connectWallet()" id="connectWalletBtn" class="btn-full btn-success">
+                    🦊 Connecter MetaMask
+                </button>
+            </div>
+        </div>
+
+        <!-- Créer un vote -->
+        <div class="card">
+            <div class="card-header">
+                <h2>📝 Créer un Nouveau Vote</h2>
+            </div>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>📋 Titre du vote</label>
+                    <input type="text" id="votingTitle" placeholder="Ex: Élection du délégué de classe 2024">
+                </div>
+                <div class="form-group">
+                    <label>⏱️ Durée (en minutes)</label>
+                    <input type="number" id="votingDuration" placeholder="60" min="1" value="60">
+                </div>
+            </div>
+            <button onclick="createVoting()" class="btn-full">🚀 Créer le Vote</button>
+        </div>
+
+        <!-- Gestion des candidats -->
+        <div class="card">
+            <div class="card-header">
+                <h2>👤 Gestion des Candidats</h2>
+            </div>
+            <div class="form-group">
+                <label>Nom du candidat</label>
+                <input type="text" id="candidateName" placeholder="Ex: Alice Dupont">
+            </div>
+            <button onclick="addCandidate()" class="btn-full">➕ Ajouter le Candidat</button>
+            
+            <h3 style="margin-top: 30px; margin-bottom: 15px; color: #333;">
+                📋 Liste des candidats
+            </h3>
+            <div id="candidatesList" class="candidates-list">
+                <div class="empty-state">
+                    <div class="empty-state-icon">📭</div>
+                    <p>Aucun candidat ajouté</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Enregistrer des votants -->
+        <div class="card">
+            <div class="card-header">
+                <h2>✅ Enregistrer des Votants</h2>
+            </div>
+            <div class="form-group">
+                <label>Adresse Ethereum du votant</label>
+                <input type="text" id="voterAddress" placeholder="0x..." pattern="0x[a-fA-F0-9]{40}">
+                <small style="color: #666; display: block; margin-top: 5px;">
+                    Format: 0x suivi de 40 caractères hexadécimaux
+                </small>
+            </div>
+            <button onclick="registerVoter()" class="btn-full">✅ Enregistrer le Votant</button>
+        </div>
+
+        <!-- Résultats -->
+        <div class="card">
+            <div class="card-header">
+                <h2>📊 Résultats du Vote</h2>
+                <button onclick="loadResults()" style="background: #17a2b8;">🔄 Actualiser</button>
+            </div>
+            <div id="results">
+                <div class="empty-state">
+                    <div class="empty-state-icon">📊</div>
+                    <p>Les résultats s'afficheront ici</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Actions Administrateur -->
+        <div class="card">
+            <div class="card-header">
+                <h2>🔧 Actions Administrateur</h2>
+            </div>
+            <div class="action-buttons">
+                <button onclick="closeVoting()" class="btn-danger">
+                    🔒 Fermer le Vote
+                </button>
+                <button onclick="emergencyClose()" class="btn-warning">
+                    🚨 Fermeture d'Urgence
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost/voting_system/api/auth.php';
+
+        let web3;
+        let contract;
+        let account;
+        let userData;
+
+        // Vérification de l'authentification
+        window.addEventListener('load', async () => {
+            const userStr = localStorage.getItem('user');
+            if (!userStr) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            userData = JSON.parse(userStr);
+            if (userData.role !== 'admin') {
+                showAlert('❌ Accès interdit. Vous devez être administrateur.', 'error');
+                setTimeout(() => {
+                    window.location.href = 'voter-dashboard.html';
+                }, 2000);
+                return;
+            }
+
+            document.getElementById('userName').textContent = userData.username;
+
+            if (typeof window.ethereum !== 'undefined') {
+                web3 = new Web3(window.ethereum);
+                // Vérifier si déjà connecté
+                try {
+                    const accounts = await web3.eth.getAccounts();
+                    if (accounts.length > 0) {
+                        account = accounts[0];
+                        await initContract();
+                    }
+                } catch (error) {
+                    console.log('No wallet connected yet');
+                }
+            } else {
+                showAlert('⚠️ MetaMask non détecté. Veuillez l\'installer.', 'error');
+            }
+
+            await loadDashboardData();
+        });
+
+        // Connecter le wallet
+        async function connectWallet() {
+            if (!window.ethereum) {
+                showAlert('❌ Veuillez installer MetaMask!', 'error');
+                window.open('https://metamask.io/download/', '_blank');
+                return;
+            }
+
+            try {
+                // Demander la connexion du compte
+                await window.ethereum.request({ method: 'eth_requestAccounts' });
+                const accounts = await web3.eth.getAccounts();
+                account = accounts[0];
+
+                if (!account) {
+                    throw new Error('Aucun compte trouvé');
+                }
+
+                await linkWallet(account);
+                await initContract();
+                showAlert('✅ Wallet connecté avec succès!', 'success');
+            } catch (error) {
+                console.error('Connection error:', error);
+                showAlert('❌ Erreur de connexion: ' + error.message, 'error');
+            }
+        }
+
+        // Lier le wallet à l'utilisateur
+        async function linkWallet(walletAddress) {
+            try {
+                const response = await fetch(`${API_URL}?action=link_wallet`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ wallet_address: walletAddress })
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    userData.wallet_address = walletAddress;
+                    localStorage.setItem('user', JSON.stringify(userData));
+                }
+            } catch (error) {
+                console.error('Error linking wallet:', error);
+            }
+        }
+
+        // Initialiser le smart contract
+        async function initContract() {
+            try {
+                const response = await fetch('config/getContract.php');
+                const contractData = await response.json();
+
+                if (!contractData.address || !contractData.abi) {
+                    throw new Error('Données du contrat manquantes');
+                }
+
+                contract = new web3.eth.Contract(contractData.abi, contractData.address);
+
+                // Vérifier que nous sommes bien l'admin
+                try {
+                    const contractAdmin = await contract.methods.admin().call();
+                    if (contractAdmin.toLowerCase() !== account.toLowerCase()) {
+                        showAlert('⚠️ Vous n\'êtes pas l\'administrateur de ce contrat', 'error');
+                        return;
+                    }
+                } catch (error) {
+                    console.error('Error checking admin:', error);
+                }
+
+                document.getElementById('walletStatus').innerHTML = `
+                    <div class="wallet-connected">
+                        <span>✅ Wallet Connecté</span>
+                    </div>
+                    <div class="wallet-address">${account}</div>
+                `;
+                document.getElementById('connectWalletBtn').style.display = 'none';
+
+                await loadContractData();
+                showAlert('✅ Smart contract initialisé avec succès!', 'success');
+            } catch (error) {
+                console.error('Contract init error:', error);
+                showAlert('❌ Erreur d\'initialisation du contrat: ' + error.message, 'error');
+            }
+        }
+
+        // Charger les données du dashboard
+        async function loadDashboardData() {
+            // Les données seront chargées via loadContractData
+        }
+
+        // Charger les données depuis le smart contract
+        async function loadContractData() {
+            if (!contract || !account) {
+                return;
+            }
+
+            try {
+                const candidatesCount = await contract.methods.candidatesCount().call();
+                const totalVotes = await contract.methods.totalVotes().call();
+                const isOpen = await contract.methods.votingOpen().call();
+                const title = await contract.methods.votingTitle().call();
+
+                document.getElementById('totalCandidates').textContent = candidatesCount;
+                document.getElementById('totalVotes').textContent = totalVotes;
+                document.getElementById('votingStatus').textContent = isOpen ? '🟢 Actif' : '🔴 Fermé';
+
+                // Mettre à jour le titre si un vote est en cours
+                if (title && title !== '') {
+                    document.getElementById('votingTitle').value = title;
+                }
+
+                await loadCandidates();
+                await loadResults();
+
+                // Charger le nombre de votants (approximatif)
+                // Note: Dans un vrai contrat, vous auriez une fonction pour ça
+                document.getElementById('totalVoters').textContent = totalVotes;
+
+            } catch (error) {
+                console.error('Error loading contract data:', error);
+            }
+        }
+
+        // Créer un vote
+        async function createVoting() {
+            const title = document.getElementById('votingTitle').value.trim();
+            const duration = document.getElementById('votingDuration').value;
+
+            if (!title || !duration) {
+                showAlert('❌ Veuillez remplir tous les champs', 'error');
+                return;
+            }
+
+            if (!contract || !account) {
+                showAlert('❌ Veuillez d\'abord connecter votre wallet', 'error');
+                return;
+            }
+
+            try {
+                showAlert('⏳ Création du vote en cours...', 'info');
+                
+                // S'assurer que l'adresse from est bien définie
+                const transaction = contract.methods.createVoting(title, duration);
+                const gas = await transaction.estimateGas({ from: account });
+                
+                await transaction.send({
+                    from: account,
+                    gas: gas
+                });
+                
+                showAlert('✅ Vote créé avec succès!', 'success');
+                await loadContractData();
+            } catch (error) {
+                console.error('Create voting error:', error);
+                showAlert('❌ Erreur: ' + error.message, 'error');
+            }
+        }
+
+        // Ajouter un candidat
+        async function addCandidate() {
+            const name = document.getElementById('candidateName').value.trim();
+            
+            if (!name) {
+                showAlert('❌ Veuillez entrer un nom de candidat', 'error');
+                return;
+            }
+
+            if (!contract || !account) {
+                showAlert('❌ Veuillez d\'abord connecter votre wallet', 'error');
+                return;
+            }
+
+            try {
+                showAlert('⏳ Ajout du candidat en cours...', 'info');
+                
+                const transaction = contract.methods.addCandidate(name);
+                const gas = await transaction.estimateGas({ from: account });
+                
+                await transaction.send({
+                    from: account,
+                    gas: gas
+                });
+                
+                showAlert('✅ Candidat ajouté avec succès!', 'success');
+                document.getElementById('candidateName').value = '';
+                await loadContractData();
+            } catch (error) {
+                console.error('Add candidate error:', error);
+                showAlert('❌ Erreur: ' + error.message, 'error');
+            }
+        }
+
+        // Charger les candidats
+        async function loadCandidates() {
+            if (!contract) return;
+
+            try {
+                const count = await contract.methods.candidatesCount().call();
+                let html = '';
+
+                if (count == 0) {
+                    html = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📭</div>
+                            <p>Aucun candidat ajouté</p>
+                        </div>
+                    `;
+                } else {
+                    for (let i = 1; i <= count; i++) {
+                        const candidate = await contract.methods.candidates(i).call();
+                        html += `
+                            <div class="candidate-item">
+                                <div class="candidate-info">
+                                    <h3>${i}. ${candidate.name}</h3>
+                                    <div class="candidate-votes">💎 ${candidate.voteCount} votes</div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                }
+
+                document.getElementById('candidatesList').innerHTML = html;
+            } catch (error) {
+                console.error('Error loading candidates:', error);
+            }
+        }
+
+        // Enregistrer un votant
+        async function registerVoter() {
+            const address = document.getElementById('voterAddress').value.trim();
+            
+            if (!address) {
+                showAlert('❌ Veuillez entrer une adresse', 'error');
+                return;
+            }
+
+            if (!web3.utils.isAddress(address)) {
+                showAlert('❌ Adresse Ethereum invalide', 'error');
+                return;
+            }
+
+            if (!contract || !account) {
+                showAlert('❌ Veuillez d\'abord connecter votre wallet', 'error');
+                return;
+            }
+
+            try {
+                showAlert('⏳ Enregistrement du votant...', 'info');
+                
+                const transaction = contract.methods.registerVoter(address);
+                const gas = await transaction.estimateGas({ from: account });
+                
+                await transaction.send({
+                    from: account,
+                    gas: gas
+                });
+                
+                showAlert('✅ Votant enregistré avec succès!', 'success');
+                document.getElementById('voterAddress').value = '';
+            } catch (error) {
+                console.error('Register voter error:', error);
+                showAlert('❌ Erreur: ' + error.message, 'error');
+            }
+        }
+
+        // Charger les résultats
+        async function loadResults() {
+            if (!contract) {
+                showAlert('⚠️ Connectez d\'abord votre wallet', 'error');
+                return;
+            }
+
+            try {
+                const count = await contract.methods.candidatesCount().call();
+                const totalVotes = await contract.methods.totalVotes().call();
+                let html = '';
+
+                if (count == 0) {
+                    html = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📊</div>
+                            <p>Aucun résultat disponible</p>
+                        </div>
+                    `;
+                } else {
+                    html = '<div class="candidates-list">';
+                    for (let i = 1; i <= count; i++) {
+                        const candidate = await contract.methods.candidates(i).call();
+                        const percentage = totalVotes > 0 ? 
+                            ((candidate.voteCount / totalVotes) * 100).toFixed(1) : 0;
+                        
+                        html += `
+                            <div class="candidate-item">
+                                <div class="candidate-info">
+                                    <h3>${i}. ${candidate.name}</h3>
+                                    <div class="candidate-votes">
+                                        ${candidate.voteCount} votes (${percentage}%)
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    }
+                    html += '</div>';
+                }
+
+                document.getElementById('results').innerHTML = html;
+                showAlert('✅ Résultats actualisés', 'success');
+            } catch (error) {
+                console.error('Load results error:', error);
+                showAlert('❌ Erreur: ' + error.message, 'error');
+            }
+        }
+
+        // Fermer le vote
+        async function closeVoting() {
+            if (!confirm('⚠️ Êtes-vous sûr de vouloir fermer le vote ? Cette action est irréversible.')) {
+                return;
+            }
+
+            if (!contract || !account) {
+                showAlert('❌ Veuillez d\'abord connecter votre wallet', 'error');
+                return;
+            }
+
+            try {
+                showAlert('⏳ Fermeture du vote...', 'info');
+                
+                const transaction = contract.methods.closeVoting();
+                const gas = await transaction.estimateGas({ from: account });
+                
+                await transaction.send({
+                    from: account,
+                    gas: gas
+                });
+                
+                showAlert('✅ Vote fermé avec succès!', 'success');
+                await loadContractData();
+            } catch (error) {
+                console.error('Close voting error:', error);
+                showAlert('❌ Erreur: ' + error.message, 'error');
+            }
+        }
+
+        // Fermeture d'urgence
+        async function emergencyClose() {
+            if (!confirm('🚨 ATTENTION : Fermeture d\'urgence ! Êtes-vous sûr ?')) {
+                return;
+            }
+
+            if (!contract || !account) {
+                showAlert('❌ Veuillez d\'abord connecter votre wallet', 'error');
+                return;
+            }
+
+            try {
+                showAlert('⏳ Fermeture d\'urgence en cours...', 'info');
+                
+                const transaction = contract.methods.emergencyClose();
+                const gas = await transaction.estimateGas({ from: account });
+                
+                await transaction.send({
+                    from: account,
+                    gas: gas
+                });
+                
+                showAlert('✅ Vote fermé d\'urgence!', 'success');
+                await loadContractData();
+            } catch (error) {
+                console.error('Emergency close error:', error);
+                showAlert('❌ Erreur: ' + error.message, 'error');
+            }
+        }
+
+        // Afficher une alerte
+        function showAlert(message, type) {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type}`;
+            alertDiv.textContent = message;
+            
+            const alertsContainer = document.getElementById('alerts');
+            alertsContainer.appendChild(alertDiv);
+            
+            setTimeout(() => {
+                alertDiv.style.transition = 'opacity 0.3s';
+                alertDiv.style.opacity = '0';
+                setTimeout(() => alertDiv.remove(), 300);
+            }, 5000);
+        }
+
+        // Déconnexion
+        function logout() {
+            if (confirm('Êtes-vous sûr de vouloir vous déconnecter ?')) {
+                localStorage.removeItem('user');
+                window.location.href = 'login.html';
+            }
+        }
+    </script>
+</body>
+</html>

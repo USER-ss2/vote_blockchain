@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Votant Dashboard - Vote Blockchain</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/web3/1.7.0/web3.min.js"></script>
+    <style>
+        /* Ton CSS existant inchangé */
+        * {margin:0;padding:0;box-sizing:border-box;}
+        body {font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh;}
+        .navbar {background:white;padding:20px 40px;box-shadow:0 2px 10px rgba(0,0,0,0.1);display:flex;justify-content:space-between;align-items:center;}
+        .navbar-brand {font-size:24px;font-weight:bold;color:#667eea;}
+        .navbar-user {display:flex;align-items:center;gap:20px;}
+        .user-info {text-align:right;}
+        .user-name {font-weight:bold;color:#333;}
+        .user-role {font-size:12px;color:white;background:#4CAF50;padding:3px 10px;border-radius:10px;display:inline-block;margin-top:3px;}
+        .btn-logout {padding:10px 20px;background:#f44336;color:white;border:none;border-radius:8px;cursor:pointer;font-weight:bold;}
+        .container {max-width:1200px;margin:0 auto;padding:30px;}
+        .card {background:white;padding:30px;border-radius:15px;box-shadow:0 10px 30px rgba(0,0,0,0.2);margin-bottom:30px;}
+        .card-header {margin-bottom:20px;padding-bottom:15px;border-bottom:2px solid #f0f0f0;}
+        h2 {color:#333;font-size:28px;}
+        .voting-info {background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;padding:25px;border-radius:10px;margin-bottom:30px;text-align:center;}
+        .voting-title {font-size:32px;font-weight:bold;margin-bottom:10px;}
+        .voting-status {font-size:18px;opacity:0.9;}
+        .countdown {font-size:28px;font-weight:bold;margin-top:15px;background:rgba(255,255,255,0.2);padding:15px;border-radius:10px;}
+        .wallet-section {background:#f8f9fa;padding:20px;border-radius:10px;margin-bottom:20px;}
+        .wallet-connected {display:flex;align-items:center;gap:10px;color:#4CAF50;font-weight:bold;}
+        .wallet-address {font-family:monospace;font-size:14px;color:#666;}
+        .candidates-grid {display:grid;gap:20px;}
+        .candidate-card {background:linear-gradient(135deg,#f8f9fa 0%,#e9ecef 100%);padding:25px;border-radius:15px;border:3px solid transparent;transition:all 0.3s;display:flex;justify-content:space-between;align-items:center;cursor:pointer;}
+        .candidate-card:hover {border-color:#667eea;transform:translateX(10px);box-shadow:0 5px 20px rgba(102,126,234,0.3);}
+        .candidate-card.voted {border-color:#4CAF50;background:linear-gradient(135deg,#d4edda 0%,#c3e6cb 100%);}
+        .candidate-info {flex:1;}
+        .candidate-number {display:inline-block;width:40px;height:40px;background:#667eea;color:white;border-radius:50%;text-align:center;line-height:40px;font-weight:bold;font-size:20px;margin-right:15px;}
+        .candidate-name {font-size:24px;font-weight:bold;color:#333;margin-bottom:10px;}
+        .candidate-votes {font-size:16px;color:#666;}
+        .vote-button {padding:15px 40px;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;border:none;border-radius:10px;font-size:18px;font-weight:bold;cursor:pointer;transition:all 0.3s;}
+        .vote-button:hover {transform:translateY(-3px);box-shadow:0 10px 25px rgba(102,126,234,0.4);}
+        .vote-button:disabled {background:#ccc;cursor:not-allowed;transform:none;}
+        .results-grid {display:grid;gap:15px;}
+        .result-item {background:#f8f9fa;padding:20px;border-radius:10px;position:relative;overflow:hidden;}
+        .result-bar {position:absolute;left:0;top:0;height:100%;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);opacity:0.1;transition:width 0.5s;}
+        .result-content {position:relative;display:flex;justify-content:space-between;align-items:center;}
+        .result-name {font-size:20px;font-weight:bold;color:#333;}
+        .result-stats {text-align:right;}
+        .result-votes {font-size:24px;font-weight:bold;color:#667eea;}
+        .result-percentage {color:#666;font-size:14px;}
+        .winner-banner {background:linear-gradient(135deg,#ffd700 0%,#ffed4e 100%);padding:30px;border-radius:15px;text-align:center;margin-bottom:30px;box-shadow:0 10px 30px rgba(255,215,0,0.3);}
+        .winner-banner h3 {color:#333;font-size:24px;margin-bottom:10px;}
+        .winner-name {font-size:36px;font-weight:bold;color:#667eea;}
+        .alert {padding:15px;border-radius:8px;margin-bottom:20px;font-weight:bold;}
+        .alert-success {background:#d4edda;color:#155724;}
+        .alert-error {background:#f8d7da;color:#721c24;}
+        .alert-info {background:#d1ecf1;color:#0c5460;}
+        .empty-state {text-align:center;padding:60px 20px;color:#666;}
+        .empty-state-icon {font-size:64px;margin-bottom:20px;}
+        .tabs {display:flex;gap:10px;margin-bottom:30px;}
+        .tab-button {flex:1;padding:15px;background:white;border:none;border-radius:10px;font-size:18px;font-weight:bold;cursor:pointer;transition:all 0.3s;}
+        .tab-button:hover {transform:translateY(-2px);box-shadow:0 5px 15px rgba(0,0,0,0.1);}
+        .tab-button.active {background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;}
+        .tab-content {display:none;}
+        .tab-content.active {display:block;}
+        button {transition:all 0.3s;}
+        button:hover {transform:translateY(-2px);}
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="navbar-brand">🗳️ Vote Blockchain</div>
+        <div class="navbar-user">
+            <div class="user-info">
+                <div class="user-name" id="userName"></div>
+                <div class="user-role">Votant</div>
+            </div>
+            <button class="btn-logout" onclick="logout()">Déconnexion</button>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div id="alerts"></div>
+
+        <div id="votingInfoCard" style="display:none;">
+            <div class="voting-info">
+                <div class="voting-title" id="votingTitle"></div>
+                <div class="voting-status" id="votingStatus"></div>
+                <div class="countdown" id="countdown"></div>
+            </div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-button active" onclick="showTab('vote')">🗳️ Voter</button>
+            <button class="tab-button" onclick="showTab('results')">📊 Résultats</button>
+        </div>
+
+        <div id="voteTab" class="tab-content active">
+            <div class="card">
+                <h2>🔗 Connexion Blockchain</h2>
+                <div class="wallet-section">
+                    <div id="walletStatus"></div>
+                    <button onclick="connectWallet()" id="connectWalletBtn" class="vote-button">Connecter MetaMask</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2>🗳️ Choisissez votre candidat</h2>
+                </div>
+                <div id="candidatesGrid" class="candidates-grid"></div>
+            </div>
+        </div>
+
+        <div id="resultsTab" class="tab-content">
+            <div id="winnerSection"></div>
+            <div class="card">
+                <div class="card-header">
+                    <h2>📊 Résultats du Vote</h2>
+                </div>
+                <div id="resultsGrid" class="results-grid"></div>
+            </div>
+        </div>
+    </div>
+
+<script>
+const API_URL = 'http://localhost/voting_system/api/auth.php';
+
+let web3, contract, account, userData, hasVoted = false;
+
+// ----------------- UTILITAIRES -----------------
+function showAlert(message,type){
+    const alertDiv = document.createElement('div');
+    alertDiv.className = `alert alert-${type}`;
+    alertDiv.textContent = message;
+    document.getElementById('alerts').appendChild(alertDiv);
+    setTimeout(()=>alertDiv.remove(),5000);
+}
+
+function logout(){
+    localStorage.removeItem('user');
+    window.location.href='login.html';
+}
+
+function showTab(tab){
+    document.querySelectorAll('.tab-button').forEach(btn=>btn.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+    document.querySelector(`.tab-button[onclick="showTab('${tab}')"]`).classList.add('active');
+    document.getElementById(tab+'Tab').classList.add('active');
+}
+
+// ----------------- INIT -----------------
+window.addEventListener('load',async()=>{
+    const userStr = localStorage.getItem('user');
+    if(!userStr){window.location.href='login.html'; return;}
+    userData = JSON.parse(userStr);
+    if(userData.role==='admin'){window.location.href='admin-dashboard.html'; return;}
+    document.getElementById('userName').textContent = userData.username;
+
+    if(typeof window.ethereum!=='undefined'){
+        web3 = new Web3(window.ethereum);
+        if(userData.wallet_address){
+            account = userData.wallet_address;
+            await initContract();
+        }
+    }
+});
+
+// ----------------- WALLET -----------------
+async function connectWallet(){
+    if(typeof window.ethereum==='undefined'){showAlert('Veuillez installer MetaMask!','error'); return;}
+    try{
+        await window.ethereum.request({method:'eth_requestAccounts'});
+        const accounts = await web3.eth.getAccounts();
+        account = accounts[0];
+        await linkWallet(account);
+        document.getElementById('walletStatus').innerHTML=`<div class="wallet-connected">✅ Wallet Connecté</div><div class="wallet-address">${account}</div>`;
+        document.getElementById('connectWalletBtn').style.display='none';
+        await initContract();
+        showAlert('🔹 Smart contract initialisé avec succès! Wallet Connecté','success');
+    }catch(e){showAlert('Erreur de connexion: '+e.message,'error');}
+}
+
+async function linkWallet(walletAddress){
+    try{
+        const res = await fetch(`${API_URL}?action=link_wallet`,{
+            method:'POST',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({wallet_address:walletAddress})
+        });
+        const data = await res.json();
+        if(data.success){
+            userData.wallet_address = walletAddress;
+            localStorage.setItem('user',JSON.stringify(userData));
+        }
+    }catch(e){console.error('Erreur linkWallet:',e);}
+}
+
+// ----------------- SMART CONTRACT -----------------
+async function fetchContractData(){
+    const res = await fetch("config/getContract.php");
+    const data = await res.json();
+    if(data.error) throw new Error("Erreur getContract.php: "+data.error);
+    return data;
+}
+
+async function initContract(){
+    try{
+        const {address,abi} = await fetchContractData();
+        if(!address||!abi) throw new Error("ABI ou adresse manquants!");
+        contract = new web3.eth.Contract(abi,address);
+        await loadContractData();
+    }catch(e){showAlert("Erreur d'initialisation du contrat: "+e.message,'error');}
+}
+
+// ----------------- LOAD DATA -----------------
+async function loadContractData(){
+    if(!contract) return;
+    try{
+        const title = await contract.methods.votingTitle().call();
+        if(!title){showNoVotingMessage(); return;}
+        const isOpen = await contract.methods.votingOpen().call();
+        document.getElementById('votingInfoCard').style.display='block';
+        document.getElementById('votingTitle').textContent=title;
+        document.getElementById('votingStatus').textContent=isOpen?'🟢 Vote en cours':'🔴 Vote terminé';
+        if(account) hasVoted = await contract.methods.hasVoted(account).call();
+        await loadCandidates();
+        await loadResults();
+        if(isOpen) startCountdown();
+    }catch(e){console.error(e); showNoVotingMessage();}
+}
+
+function showNoVotingMessage(){
+    document.getElementById('candidatesGrid').innerHTML=`<div class="empty-state"><div class="empty-state-icon">📭</div><h3>Aucun vote actif</h3><p>Il n'y a pas de vote en cours pour le moment.</p></div>`;
+    document.getElementById('resultsGrid').innerHTML=`<div class="empty-state"><div class="empty-state-icon">📊</div><p>Aucun résultat disponible</p></div>`;
+}
+
+// ----------------- VOTE -----------------
+async function vote(candidateId){
+    if(!contract||!account){showAlert('⚠️ Connectez votre wallet avant de voter','error'); return;}
+    try{
+        showAlert('⏳ Transaction en cours...','info');
+        await contract.methods.vote(candidateId).send({from:account});
+        showAlert('✅ Vote enregistré avec succès!','success');
+        hasVoted=true;
+        await loadCandidates();
+        await loadResults();
+    }catch(e){
+        console.error(e);
+        if(e.message.includes('Votant deja enregistre')) showAlert('❌ Vous avez déjà voté!','error');
+        else if(e.message.includes('Aucun vote en cours')) showAlert('❌ Aucun vote actif','error');
+        else showAlert('❌ Erreur lors du vote: '+e.message,'error');
+    }
+}
+
+// ----------------- CANDIDATS -----------------
+async function loadCandidates(){
+    if(!contract) return;
+    try{
+        const count = await contract.methods.candidatesCount().call();
+        const container = document.getElementById('candidatesGrid');
+        container.innerHTML='';
+        if(count==0){showNoVotingMessage(); return;}
+        for(let i=1;i<=count;i++){
+            const candidate = await contract.methods.candidates(i).call();
+            const card = document.createElement('div');
+            card.className = hasVoted?'candidate-card voted':'candidate-card';
+            card.innerHTML=`
+                <div style="display:flex;align-items:center;flex:1;">
+                    <span class="candidate-number">${i}</span>
+                    <div class="candidate-info">
+                        <div class="candidate-name">${candidate.name}</div>
+                        <div class="candidate-votes">ID: ${i}</div>
+                    </div>
+                </div>`;
+            const btn = document.createElement('button');
+            btn.className='vote-button';
+            btn.textContent = hasVoted?'✓ Voté':'Voter pour ce candidat';
+            btn.disabled=hasVoted;
+            btn.addEventListener('click',()=>vote(i));
+            card.appendChild(btn);
+            container.appendChild(card);
+        }
+    }catch(e){console.error('Erreur loadCandidates:',e);}
+}
+
+// ----------------- RESULTATS -----------------
+async function loadResults(){
+    if(!contract) return;
+    try{
+        const count = await contract.methods.candidatesCount().call();
+        const totalVotes = await contract.methods.totalVotes().call();
+        let maxVotes=0,winnerName='';
+        const container = document.getElementById('resultsGrid');
+        container.innerHTML='';
+        for(let i=1;i<=count;i++){
+            const candidate = await contract.methods.candidates(i).call();
+            const pct = totalVotes>0?((candidate.voteCount/totalVotes)*100).toFixed(1):0;
+            if(candidate.voteCount>maxVotes){maxVotes=candidate.voteCount;winnerName=candidate.name;}
+            const item = document.createElement('div');
+            item.className='result-item';
+            item.innerHTML=`
+                <div class="result-bar" style="width:${pct}%"></div>
+                <div class="result-content">
+                    <div class="result-name">${i}. ${candidate.name}</div>
+                    <div class="result-stats">
+                        <div class="result-votes">${candidate.voteCount} votes</div>
+                        <div class="result-percentage">${pct}%</div>
+                    </div>
+                </div>`;
+            container.appendChild(item);
+        }
+        const isOpen = await contract.methods.votingOpen().call();
+        document.getElementById('winnerSection').innerHTML=!isOpen&&winnerName?`<div class="winner-banner"><h3>🏆 Gagnant</h3><div class="winner-name">${winnerName}</div><p>${maxVotes} votes</p></div>`:'';
+    }catch(e){console.error('Erreur loadResults:',e);}
+}
+
+// ----------------- COUNTDOWN -----------------
+async function startCountdown(){
+    const el=document.getElementById('countdown');
+    if(!el) return;
+    const update=async()=>{
+        if(!contract) return;
+        const endTime = parseInt(await contract.methods.votingEndTime().call())*1000;
+        const now = Date.now();
+        const diff = endTime-now;
+        if(diff<=0){el.textContent='⏱️ Vote terminé';clearInterval(timer);loadResults(); return;}
+        const d=Math.floor(diff/1000/60/60/24);
+        const h=Math.floor((diff/1000/60/60)%24);
+        const m=Math.floor((diff/1000/60)%60);
+        const s=Math.floor((diff/1000)%60);
+        el.textContent=`⏳ Temps restant : ${d}j ${h}h ${m}m ${s}s`;
+    };
+    update();
+    const timer=setInterval(update,1000);
+}
+</script>
+</body>
+</html>
