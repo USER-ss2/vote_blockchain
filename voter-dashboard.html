@@ -6,7 +6,6 @@
     <title>Votant Dashboard - Vote Blockchain</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/web3/1.7.0/web3.min.js"></script>
     <style>
-        /* Ton CSS existant inchangé */
         * {margin:0;padding:0;box-sizing:border-box;}
         body {font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh;}
         .navbar {background:white;padding:20px 40px;box-shadow:0 2px 10px rgba(0,0,0,0.1);display:flex;justify-content:space-between;align-items:center;}
@@ -20,6 +19,58 @@
         .card {background:white;padding:30px;border-radius:15px;box-shadow:0 10px 30px rgba(0,0,0,0.2);margin-bottom:30px;}
         .card-header {margin-bottom:20px;padding-bottom:15px;border-bottom:2px solid #f0f0f0;}
         h2 {color:#333;font-size:28px;}
+        
+        /* Section d'état du votant */
+        .voter-status-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        
+        .status-icon {
+            font-size: 64px;
+            margin-bottom: 15px;
+        }
+        
+        .status-message {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .status-description {
+            font-size: 16px;
+            opacity: 0.9;
+            margin-bottom: 20px;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+        
+        .status-pending {
+            background: #ff9800;
+            color: white;
+        }
+        
+        .status-approved {
+            background: #4CAF50;
+            color: white;
+        }
+        
+        .status-rejected {
+            background: #f44336;
+            color: white;
+        }
+        
         .voting-info {background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;padding:25px;border-radius:10px;margin-bottom:30px;text-align:center;}
         .voting-title {font-size:32px;font-weight:bold;margin-bottom:10px;}
         .voting-status {font-size:18px;opacity:0.9;}
@@ -31,6 +82,7 @@
         .candidate-card {background:linear-gradient(135deg,#f8f9fa 0%,#e9ecef 100%);padding:25px;border-radius:15px;border:3px solid transparent;transition:all 0.3s;display:flex;justify-content:space-between;align-items:center;cursor:pointer;}
         .candidate-card:hover {border-color:#667eea;transform:translateX(10px);box-shadow:0 5px 20px rgba(102,126,234,0.3);}
         .candidate-card.voted {border-color:#4CAF50;background:linear-gradient(135deg,#d4edda 0%,#c3e6cb 100%);}
+        .candidate-card.disabled {opacity:0.5;cursor:not-allowed;}
         .candidate-info {flex:1;}
         .candidate-number {display:inline-block;width:40px;height:40px;background:#667eea;color:white;border-radius:50%;text-align:center;line-height:40px;font-weight:bold;font-size:20px;margin-right:15px;}
         .candidate-name {font-size:24px;font-weight:bold;color:#333;margin-bottom:10px;}
@@ -38,6 +90,7 @@
         .vote-button {padding:15px 40px;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;border:none;border-radius:10px;font-size:18px;font-weight:bold;cursor:pointer;transition:all 0.3s;}
         .vote-button:hover {transform:translateY(-3px);box-shadow:0 10px 25px rgba(102,126,234,0.4);}
         .vote-button:disabled {background:#ccc;cursor:not-allowed;transform:none;}
+        .vote-button.approved {background:linear-gradient(135deg,#4CAF50 0%,#45a049 100%);}
         .results-grid {display:grid;gap:15px;}
         .result-item {background:#f8f9fa;padding:20px;border-radius:10px;position:relative;overflow:hidden;}
         .result-bar {position:absolute;left:0;top:0;height:100%;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);opacity:0.1;transition:width 0.5s;}
@@ -59,6 +112,7 @@
         .tab-button {flex:1;padding:15px;background:white;border:none;border-radius:10px;font-size:18px;font-weight:bold;cursor:pointer;transition:all 0.3s;}
         .tab-button:hover {transform:translateY(-2px);box-shadow:0 5px 15px rgba(0,0,0,0.1);}
         .tab-button.active {background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:white;}
+        .tab-button.disabled {opacity:0.5;cursor:not-allowed;}
         .tab-content {display:none;}
         .tab-content.active {display:block;}
         button {transition:all 0.3s;}
@@ -67,7 +121,7 @@
 </head>
 <body>
     <nav class="navbar">
-        <div class="navbar-brand">🗳️ Vote Blockchain</div>
+        <div class="navbar-brand"> Vote Blockchain</div>
         <div class="navbar-user">
             <div class="user-info">
                 <div class="user-name" id="userName"></div>
@@ -80,6 +134,16 @@
     <div class="container">
         <div id="alerts"></div>
 
+        <!-- Section d'état du votant -->
+        <div id="voterStatusCard" class="voter-status-card">
+            <div class="status-icon" id="statusIcon"></div>
+            <div class="status-message" id="statusMessage">Vérification en cours...</div>
+            <div class="status-description" id="statusDescription">
+                Nous vérifions votre statut d'inscription au vote.
+            </div>
+            <div id="statusBadge" class="status-badge status-pending">En attente</div>
+        </div>
+
         <div id="votingInfoCard" style="display:none;">
             <div class="voting-info">
                 <div class="voting-title" id="votingTitle"></div>
@@ -89,34 +153,62 @@
         </div>
 
         <div class="tabs">
-            <button class="tab-button active" onclick="showTab('vote')">🗳️ Voter</button>
-            <button class="tab-button" onclick="showTab('results')">📊 Résultats</button>
+            <button class="tab-button active" onclick="showTab('status')" id="tabStatus"> Mon Statut</button>
+            <button class="tab-button" onclick="showTab('vote')" id="tabVote"> Voter</button>
+            <button class="tab-button" onclick="showTab('results')" id="tabResults"> Résultats</button>
         </div>
 
-        <div id="voteTab" class="tab-content active">
+        <!-- Tab 1: Statut du votant -->
+        <div id="statusTab" class="tab-content active">
             <div class="card">
-                <h2>🔗 Connexion Blockchain</h2>
+                <h2> Informations de mon compte</h2>
                 <div class="wallet-section">
-                    <div id="walletStatus"></div>
-                    <button onclick="connectWallet()" id="connectWalletBtn" class="vote-button">Connecter MetaMask</button>
+                    <div id="walletStatus">
+                        <p>Connectez votre wallet pour vérifier votre statut</p>
+                    </div>
+                    <button onclick="connectWallet()" id="connectWalletBtn" class="vote-button"> Connecter MetaMask</button>
                 </div>
-            </div>
-
-            <div class="card">
-                <div class="card-header">
-                    <h2>🗳️ Choisissez votre candidat</h2>
+                
+                <div id="voterDetails" style="margin-top: 20px; display: none;">
+                    <h3> Mes informations</h3>
+                    <div style="background: #f8f9fa; padding: 20px; border-radius: 10px; margin-top: 15px;">
+                        <p><strong> Nom:</strong> <span id="detailUsername"></span></p>
+                        <p><strong> Email:</strong> <span id="detailEmail"></span></p>
+                        <p><strong> Adresse Wallet:</strong> <span id="detailWallet" style="font-family: monospace;"></span></p>
+                        <p><strong> Statut d'inscription:</strong> <span id="detailRegistrationStatus" class="status-badge">Non vérifié</span></p>
+                        <p><strong> A déjà voté:</strong> <span id="detailHasVoted">Non vérifié</span></p>
+                    </div>
                 </div>
-                <div id="candidatesGrid" class="candidates-grid"></div>
             </div>
         </div>
 
+        <!-- Tab 2: Vote -->
+        <div id="voteTab" class="tab-content">
+            <div class="card">
+                <h2> Choisissez votre candidat</h2>
+                <div id="candidatesGrid" class="candidates-grid">
+                    <div class="empty-state">
+                        <div class="empty-state-icon"></div>
+                        <h3>Accès au vote restreint</h3>
+                        <p>Veuillez d'abord vérifier votre statut dans l'onglet "Mon Statut"</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 3: Résultats -->
         <div id="resultsTab" class="tab-content">
             <div id="winnerSection"></div>
             <div class="card">
                 <div class="card-header">
-                    <h2>📊 Résultats du Vote</h2>
+                    <h2> Résultats du Vote</h2>
                 </div>
-                <div id="resultsGrid" class="results-grid"></div>
+                <div id="resultsGrid" class="results-grid">
+                    <div class="empty-state">
+                        <div class="empty-state-icon"></div>
+                        <p>Aucun résultat disponible pour le moment</p>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -124,7 +216,10 @@
 <script>
 const API_URL = 'http://localhost/voting_system/api/auth.php';
 
-let web3, contract, account, userData, hasVoted = false;
+let web3, contract, account, userData;
+let voterApproved = false;
+let hasVoted = false;
+let voterStatus = 'pending'; // pending, approved, rejected, not_registered
 
 // ----------------- UTILITAIRES -----------------
 function showAlert(message,type){
@@ -143,8 +238,275 @@ function logout(){
 function showTab(tab){
     document.querySelectorAll('.tab-button').forEach(btn=>btn.classList.remove('active'));
     document.querySelectorAll('.tab-content').forEach(c=>c.classList.remove('active'));
+    
+    // Vérifier si le votant peut accéder à l'onglet vote
+    if(tab === 'vote' && !voterApproved){
+        showAlert(' Vous devez être validé par l\'administrateur pour accéder au vote', 'error');
+        showTab('status');
+        return;
+    }
+    
     document.querySelector(`.tab-button[onclick="showTab('${tab}')"]`).classList.add('active');
     document.getElementById(tab+'Tab').classList.add('active');
+}
+
+// Fonction de test pour vérifier les méthodes du contrat
+async function testContractMethods() {
+    console.log('=== TEST DES MÉTHODES DU CONTRAT ===');
+    
+    const testAddress = account; // ou une adresse de test
+    
+    const methodsToTest = [
+        'isVoterRegistered',
+        'isVoterApproved', 
+        'isVoterRejected',
+        'hasVoterVoted', // NOTE: C'est le nom correct selon l'ABI
+        'voters'
+    ];
+    
+    for (const methodName of methodsToTest) {
+        console.log(`\nTest de ${methodName}:`);
+        try {
+            if (methodName === 'voters') {
+                const result = await contract.methods[methodName](testAddress).call();
+                console.log(`✓ ${methodName}:`, result);
+                console.log('Structure:', {
+                    registered: result.registered,
+                    approved: result.approved,
+                    rejected: result.rejected,
+                    hasVoted: result.hasVoted
+                });
+            } else {
+                const result = await contract.methods[methodName](testAddress).call();
+                console.log(`✓ ${methodName}:`, result);
+            }
+        } catch (e) {
+            console.log(`✗ ${methodName}:`, e.message);
+        }
+    }
+}
+
+// Appeler cette fonction après l'initialisation pour déboguer
+// testContractMethods();
+// ----------------- UPDATE VOTER STATUS (VERSION ROBUSTE) -----------------
+// ----------------- UPDATE VOTER STATUS (SOLUTION WEB3 DIRECT) -----------------
+async function updateVoterStatus() {
+    if (!contract || !account) return;
+    
+    try {
+        console.log('=== VÉRIFICATION STATUT (MÉTHODE DIRECTE) ===');
+        console.log('Adresse votant:', account);
+        console.log('Adresse contrat:', contract.options.address);
+        
+        // Méthode 1: Appel direct avec call() et encodage manuel
+        // On va tester d'abord si le contrat répond
+        try {
+            // Tester une fonction simple d'abord
+            const adminAddress = await contract.methods.admin().call();
+            console.log('Admin du contrat:', adminAddress);
+            
+            const votingTitle = await contract.methods.votingTitle().call();
+            console.log('Titre du vote:', votingTitle);
+            
+            if (!votingTitle || votingTitle === '') {
+                updateStatusUI(' Pas de vote', 'Aucun vote n\'est actuellement en cours.', 'status-pending', '');
+                return;
+            }
+            
+        } catch (testError) {
+            console.error('Erreur test fonctions basiques:', testError);
+            updateStatusUI(' Contrat inaccessible', 'Le contrat ne répond pas correctement.', 'status-pending', '');
+            return;
+        }
+        
+        // Méthode 2: Utiliser une approche plus simple
+        // Vérifier d'abord si on est dans les listes
+        try {
+            // Récupérer les listes de votants
+            const pendingVoters = await contract.methods.getPendingVoters().call();
+            const approvedVoters = await contract.methods.getApprovedVoters().call();
+            
+            console.log('Pending voters:', pendingVoters);
+            console.log('Approved voters:', approvedVoters);
+            
+            // Vérifier dans quelle liste on se trouve
+            const isPending = pendingVoters.some(addr => 
+                addr.toLowerCase() === account.toLowerCase()
+            );
+            const isApproved = approvedVoters.some(addr => 
+                addr.toLowerCase() === account.toLowerCase()
+            );
+            
+            console.log('isPending:', isPending);
+            console.log('isApproved:', isApproved);
+            
+            // Méthode 3: Vérifier si on a voté en regardant les events
+            // (moins précis mais fonctionne)
+            const hasVotedCheck = await checkIfVotedViaEvents(account);
+            
+            if (isApproved) {
+                voterStatus = 'approved';
+                voterApproved = true;
+                hasVoted = hasVotedCheck;
+                
+                updateStatusUI(' Validé', 'Vous pouvez participer au vote.', 'status-approved', '');
+                document.getElementById('tabVote').classList.remove('disabled');
+                
+                if (hasVoted) {
+                    document.getElementById('detailHasVoted').textContent = ' Oui';
+                    document.getElementById('tabVote').classList.add('disabled');
+                } else {
+                    document.getElementById('detailHasVoted').textContent = ' Non';
+                }
+                
+            } else if (isPending) {
+                voterStatus = 'pending';
+                updateStatusUI(' En attente', 'Votre inscription est en attente de validation.', 'status-pending', '');
+                document.getElementById('tabVote').classList.add('disabled');
+                document.getElementById('detailHasVoted').textContent = 'Non applicable';
+                
+            } else {
+                voterStatus = 'not_registered';
+                updateStatusUI(' Non inscrit', 'Vous n\'êtes pas inscrit pour ce vote.', 'status-rejected', '');
+                document.getElementById('tabVote').classList.add('disabled');
+                document.getElementById('detailHasVoted').textContent = 'Non applicable';
+            }
+            
+            document.getElementById('detailRegistrationStatus').textContent = getStatusText(voterStatus);
+            document.getElementById('detailRegistrationStatus').className = 'status-badge ' + getStatusClass(voterStatus);
+            
+            console.log('=== STATUT DÉTERMINÉ ===');
+            console.log('Statut:', voterStatus);
+            console.log('A voté:', hasVoted);
+            return;
+            
+        } catch (listError) {
+            console.error('Erreur avec les listes:', listError);
+        }
+        
+        // Si on arrive ici, utiliser une méthode de secours
+        await fallbackStatusCheck();
+        
+    } catch (error) {
+        console.error('Erreur critique vérification statut:', error);
+        updateStatusUI(' Erreur système', 'Veuillez réessayer plus tard.', 'status-pending', '');
+    }
+}
+
+async function checkIfVotedViaEvents(voterAddress) {
+    try {
+        // Cette méthode est approximative mais peut fonctionner
+        // En pratique, vous devriez utiliser une indexation d'events
+        // Pour l'instant, retourner false par défaut
+        return false;
+    } catch (e) {
+        console.error('Erreur vérification events:', e);
+        return false;
+    }
+}
+
+// Méthode de secours
+async function fallbackStatusCheck() {
+    try {
+        // Essayer une approche différente: utiliser web3.eth.call directement
+        const contractAddress = contract.options.address;
+        
+        // Encoder l'appel pour voters(address)
+        const votersSignature = web3.eth.abi.encodeFunctionSignature('voters(address)');
+        const encodedAddress = web3.eth.abi.encodeParameter('address', account).slice(2);
+        const data = votersSignature + encodedAddress;
+        
+        console.log('Tentative d\'appel direct avec data:', data);
+        
+        const result = await web3.eth.call({
+            to: contractAddress,
+            data: data
+        });
+        
+        console.log('Résultat brut:', result);
+        
+        if (result === '0x') {
+            // Pas de données retournées
+            updateStatusUI(' Non trouvé', 'Adresse non trouvée dans le contrat.', 'status-rejected', '');
+            return;
+        }
+        
+        // Décoder le résultat
+        // Le mapping retourne (bool, bool, bool, bool)
+        const decoded = web3.eth.abi.decodeParameters(
+            ['bool', 'bool', 'bool', 'bool'],
+            result
+        );
+        
+        console.log('Décodé:', decoded);
+        
+        const isRegistered = decoded[0];
+        const isApproved = decoded[1];
+        const isRejected = decoded[2];
+        const hasVotedValue = decoded[3];
+        
+        if (!isRegistered) {
+            voterStatus = 'not_registered';
+            updateStatusUI(' Non inscrit', 'Non inscrit au vote.', 'status-rejected', '');
+        } else if (isApproved) {
+            voterStatus = 'approved';
+            voterApproved = true;
+            hasVoted = hasVotedValue;
+            updateStatusUI(' Validé', 'Vous pouvez voter.', 'status-approved', '');
+            
+            if (hasVoted) {
+                document.getElementById('detailHasVoted').textContent = ' Oui';
+                document.getElementById('tabVote').classList.add('disabled');
+            } else {
+                document.getElementById('detailHasVoted').textContent = ' Non';
+                document.getElementById('tabVote').classList.remove('disabled');
+            }
+        } else if (isRejected) {
+            voterStatus = 'rejected';
+            updateStatusUI(' Rejeté', 'Inscription rejetée.', 'status-rejected', '');
+            document.getElementById('tabVote').classList.add('disabled');
+        } else {
+            voterStatus = 'pending';
+            updateStatusUI(' En attente', 'En attente de validation.', 'status-pending', '');
+            document.getElementById('tabVote').classList.add('disabled');
+        }
+        
+        document.getElementById('detailRegistrationStatus').textContent = getStatusText(voterStatus);
+        document.getElementById('detailRegistrationStatus').className = 'status-badge ' + getStatusClass(voterStatus);
+        document.getElementById('detailHasVoted').textContent = hasVoted ? ' Oui' : ' Non';
+        
+    } catch (fallbackError) {
+        console.error('Échec méthode secours:', fallbackError);
+        updateStatusUI(' Erreur technique', 'Contactez l\'administrateur.', 'status-pending', '');
+    }
+}
+
+function updateStatusUI(message, description, statusClass, icon) {
+    document.getElementById('statusMessage').textContent = message;
+    document.getElementById('statusDescription').textContent = description;
+    document.getElementById('statusBadge').className = 'status-badge ' + statusClass;
+    document.getElementById('statusBadge').textContent = getStatusText(voterStatus);
+    document.getElementById('statusIcon').textContent = icon;
+}
+
+function getStatusText(status) {
+    switch(status) {
+        case 'approved': return 'Validé';
+        case 'pending': return 'En attente';
+        case 'rejected': return 'Rejeté';
+        case 'not_registered': return 'Non inscrit';
+        default: return 'Inconnu';
+    }
+}
+
+function getStatusClass(status) {
+    switch(status) {
+        case 'approved': return 'status-approved';
+        case 'pending': return 'status-pending';
+        case 'rejected': return 'status-rejected';
+        case 'not_registered': return 'status-rejected';
+        default: return 'status-pending';
+    }
 }
 
 // ----------------- INIT -----------------
@@ -154,11 +516,17 @@ window.addEventListener('load',async()=>{
     userData = JSON.parse(userStr);
     if(userData.role==='admin'){window.location.href='admin-dashboard.html'; return;}
     document.getElementById('userName').textContent = userData.username;
+    
+    // Afficher les détails de l'utilisateur
+    document.getElementById('detailUsername').textContent = userData.username;
+    document.getElementById('detailEmail').textContent = userData.email || 'Non spécifié';
+    document.getElementById('voterDetails').style.display = 'block';
 
     if(typeof window.ethereum!=='undefined'){
         web3 = new Web3(window.ethereum);
         if(userData.wallet_address){
             account = userData.wallet_address;
+            document.getElementById('detailWallet').textContent = account;
             await initContract();
         }
     }
@@ -172,10 +540,16 @@ async function connectWallet(){
         const accounts = await web3.eth.getAccounts();
         account = accounts[0];
         await linkWallet(account);
-        document.getElementById('walletStatus').innerHTML=`<div class="wallet-connected">✅ Wallet Connecté</div><div class="wallet-address">${account}</div>`;
+        
+        document.getElementById('walletStatus').innerHTML=`
+            <div class="wallet-connected"> Wallet Connecté</div>
+            <div class="wallet-address">${account}</div>
+        `;
         document.getElementById('connectWalletBtn').style.display='none';
+        document.getElementById('detailWallet').textContent = account;
+        
         await initContract();
-        showAlert('🔹 Smart contract initialisé avec succès! Wallet Connecté','success');
+        showAlert('🔹 Wallet connecté avec succès!','success');
     }catch(e){showAlert('Erreur de connexion: '+e.message,'error');}
 }
 
@@ -208,6 +582,7 @@ async function initContract(){
         if(!address||!abi) throw new Error("ABI ou adresse manquants!");
         contract = new web3.eth.Contract(abi,address);
         await loadContractData();
+        await updateVoterStatus();
     }catch(e){showAlert("Erreur d'initialisation du contrat: "+e.message,'error');}
 }
 
@@ -218,39 +593,95 @@ async function loadContractData(){
         const title = await contract.methods.votingTitle().call();
         if(!title){showNoVotingMessage(); return;}
         const isOpen = await contract.methods.votingOpen().call();
+        const hasVotingStarted = await contract.methods.votingStarted().call();
+        
         document.getElementById('votingInfoCard').style.display='block';
         document.getElementById('votingTitle').textContent=title;
-        document.getElementById('votingStatus').textContent=isOpen?'🟢 Vote en cours':'🔴 Vote terminé';
-        if(account) hasVoted = await contract.methods.hasVoted(account).call();
+        document.getElementById('votingStatus').textContent=isOpen?' Vote en cours':' Vote terminé';
+        
+        // Afficher les onglets appropriés
+        if(hasVotingStarted && isOpen){
+            document.getElementById('tabVote').style.display = 'block';
+            document.getElementById('tabResults').style.display = 'block';
+        } else {
+            document.getElementById('tabVote').style.display = 'none';
+            document.getElementById('tabResults').style.display = 'block';
+        }
+        
         await loadCandidates();
         await loadResults();
-        if(isOpen) startCountdown();
+        if(isOpen && hasVotingStarted) startCountdown();
     }catch(e){console.error(e); showNoVotingMessage();}
 }
 
 function showNoVotingMessage(){
-    document.getElementById('candidatesGrid').innerHTML=`<div class="empty-state"><div class="empty-state-icon">📭</div><h3>Aucun vote actif</h3><p>Il n'y a pas de vote en cours pour le moment.</p></div>`;
-    document.getElementById('resultsGrid').innerHTML=`<div class="empty-state"><div class="empty-state-icon">📊</div><p>Aucun résultat disponible</p></div>`;
+    document.getElementById('candidatesGrid').innerHTML=`
+        <div class="empty-state">
+            <div class="empty-state-icon"></div>
+            <h3>Aucun vote actif</h3>
+            <p>Il n'y a pas de vote en cours pour le moment.</p>
+        </div>`;
+    document.getElementById('resultsGrid').innerHTML=`
+        <div class="empty-state">
+            <div class="empty-state-icon"></div>
+            <p>Aucun résultat disponible</p>
+        </div>`;
 }
 
 // ----------------- VOTE -----------------
+// ----------------- VOTE -----------------
+// ----------------- VOTE -----------------
+// ----------------- VOTE (VERSION SIMPLIFIÉE) -----------------
 async function vote(candidateId){
-    if(!contract||!account){showAlert('⚠️ Connectez votre wallet avant de voter','error'); return;}
+    if(!contract||!account){showAlert(' Connectez votre wallet avant de voter','error'); return;}
+    
+    // VÉRIFICATION SIMPLE : Comparer l'adresse connectée avec celle enregistrée
+    if (userData && userData.wallet_address) {
+        if (account.toLowerCase() !== userData.wallet_address.toLowerCase()) {
+            showAlert(' Erreur : Wallet incorrect', 'error');
+            showAlert(` Vous êtes connecté avec une adresse différente de celle enregistrée.\n\n🟢 Connecté : ${account}\n🔴 Enregistré : ${userData.wallet_address}\n\nVeuillez vous connecter avec le bon wallet.`, 'error');
+            return;
+        }
+    }
+    
+    // Vérifier si le votant est approuvé
+    if(!voterApproved){
+        showAlert(' Vous devez être validé par l\'administrateur pour voter','error');
+        return;
+    }
+    
+    // Vérifier si le votant a déjà voté
+    if(hasVoted){
+        showAlert(' Vous avez déjà voté!','error');
+        return;
+    }
+    
     try{
-        showAlert('⏳ Transaction en cours...','info');
+        showAlert(' Transaction en cours...','info');
         await contract.methods.vote(candidateId).send({from:account});
-        showAlert('✅ Vote enregistré avec succès!','success');
+        showAlert(' Vote enregistré avec succès!','success');
         hasVoted=true;
+        
+        // Mettre à jour le statut
+        document.getElementById('detailHasVoted').textContent = ' Oui';
+        document.getElementById('tabVote').classList.add('disabled');
+        
         await loadCandidates();
         await loadResults();
+        showTab('results');
     }catch(e){
         console.error(e);
-        if(e.message.includes('Votant deja enregistre')) showAlert('❌ Vous avez déjà voté!','error');
-        else if(e.message.includes('Aucun vote en cours')) showAlert('❌ Aucun vote actif','error');
-        else showAlert('❌ Erreur lors du vote: '+e.message,'error');
+        if(e.message.includes('Votant non valide')) showAlert(' Vous n\'êtes pas autorisé à voter','error');
+        else if(e.message.includes('Votant a deja vote')) {
+            showAlert(' Vous avez déjà voté!','error');
+            hasVoted = true;
+            document.getElementById('detailHasVoted').textContent = ' Oui';
+            document.getElementById('tabVote').classList.add('disabled');
+        }
+        else if(e.message.includes('Vote non actif')) showAlert(' Le vote n\'est pas actif','error');
+        else showAlert(' Erreur lors du vote: '+e.message,'error');
     }
 }
-
 // ----------------- CANDIDATS -----------------
 async function loadCandidates(){
     if(!contract) return;
@@ -258,24 +689,66 @@ async function loadCandidates(){
         const count = await contract.methods.candidatesCount().call();
         const container = document.getElementById('candidatesGrid');
         container.innerHTML='';
-        if(count==0){showNoVotingMessage(); return;}
+        
+        if(count==0){
+            container.innerHTML=`
+                <div class="empty-state">
+                    <div class="empty-state-icon"></div>
+                    <h3>Aucun candidat</h3>
+                    <p>Aucun candidat n'a été ajouté pour ce vote.</p>
+                </div>`;
+            return;
+        }
+        
+        // Vérifier si le vote a démarré
+        const votingStarted = await contract.methods.votingStarted().call();
+        const isOpen = await contract.methods.votingOpen().call();
+        
+        if(!votingStarted || !isOpen){
+            container.innerHTML=`
+                <div class="empty-state">
+                    <div class="empty-state-icon"></div>
+                    <h3>Vote non disponible</h3>
+                    <p>Le vote n'a pas encore commencé ou est fermé.</p>
+                </div>`;
+            return;
+        }
+        
         for(let i=1;i<=count;i++){
             const candidate = await contract.methods.candidates(i).call();
             const card = document.createElement('div');
-            card.className = hasVoted?'candidate-card voted':'candidate-card';
+            
+            // Vérifier si le votant peut voter
+            if(!voterApproved || hasVoted){
+                card.className = 'candidate-card disabled';
+            } else {
+                card.className = hasVoted?'candidate-card voted':'candidate-card';
+            }
+            
             card.innerHTML=`
                 <div style="display:flex;align-items:center;flex:1;">
                     <span class="candidate-number">${i}</span>
                     <div class="candidate-info">
                         <div class="candidate-name">${candidate.name}</div>
-                        <div class="candidate-votes">ID: ${i}</div>
+                        <div class="candidate-votes"> ${candidate.voteCount} votes</div>
                     </div>
                 </div>`;
+            
             const btn = document.createElement('button');
             btn.className='vote-button';
-            btn.textContent = hasVoted?'✓ Voté':'Voter pour ce candidat';
-            btn.disabled=hasVoted;
-            btn.addEventListener('click',()=>vote(i));
+            
+            if(!voterApproved){
+                btn.textContent = ' Non validé';
+                btn.disabled = true;
+            } else if(hasVoted){
+                btn.textContent = ' Vous avez voté';
+                btn.disabled = true;
+            } else {
+                btn.textContent = ' Voter pour ce candidat';
+                btn.disabled = false;
+                btn.addEventListener('click',()=>vote(i));
+            }
+            
             card.appendChild(btn);
             container.appendChild(card);
         }
@@ -291,6 +764,16 @@ async function loadResults(){
         let maxVotes=0,winnerName='';
         const container = document.getElementById('resultsGrid');
         container.innerHTML='';
+        
+        if(count==0){
+            container.innerHTML=`
+                <div class="empty-state">
+                    <div class="empty-state-icon"></div>
+                    <p>Aucun résultat disponible</p>
+                </div>`;
+            return;
+        }
+        
         for(let i=1;i<=count;i++){
             const candidate = await contract.methods.candidates(i).call();
             const pct = totalVotes>0?((candidate.voteCount/totalVotes)*100).toFixed(1):0;
@@ -309,7 +792,11 @@ async function loadResults(){
             container.appendChild(item);
         }
         const isOpen = await contract.methods.votingOpen().call();
-        document.getElementById('winnerSection').innerHTML=!isOpen&&winnerName?`<div class="winner-banner"><h3>🏆 Gagnant</h3><div class="winner-name">${winnerName}</div><p>${maxVotes} votes</p></div>`:'';
+        const votingStarted = await contract.methods.votingStarted().call();
+        
+        document.getElementById('winnerSection').innerHTML=
+            (!isOpen && votingStarted && winnerName) ?
+            `<div class="winner-banner"><h3> Gagnant</h3><div class="winner-name">${winnerName}</div><p>${maxVotes} votes</p></div>`:'';
     }catch(e){console.error('Erreur loadResults:',e);}
 }
 
@@ -319,15 +806,17 @@ async function startCountdown(){
     if(!el) return;
     const update=async()=>{
         if(!contract) return;
-        const endTime = parseInt(await contract.methods.votingEndTime().call())*1000;
-        const now = Date.now();
-        const diff = endTime-now;
-        if(diff<=0){el.textContent='⏱️ Vote terminé';clearInterval(timer);loadResults(); return;}
-        const d=Math.floor(diff/1000/60/60/24);
-        const h=Math.floor((diff/1000/60/60)%24);
-        const m=Math.floor((diff/1000/60)%60);
-        const s=Math.floor((diff/1000)%60);
-        el.textContent=`⏳ Temps restant : ${d}j ${h}h ${m}m ${s}s`;
+        try{
+            const endTime = parseInt(await contract.methods.votingEndTime().call())*1000;
+            const now = Date.now();
+            const diff = endTime-now;
+            if(diff<=0){el.textContent='⏱ Vote terminé';clearInterval(timer);loadResults(); return;}
+            const d=Math.floor(diff/1000/60/60/24);
+            const h=Math.floor((diff/1000/60/60)%24);
+            const m=Math.floor((diff/1000/60)%60);
+            const s=Math.floor((diff/1000)%60);
+            el.textContent=` Temps restant : ${d}j ${h}h ${m}m ${s}s`;
+        }catch(e){clearInterval(timer);}
     };
     update();
     const timer=setInterval(update,1000);

@@ -57,6 +57,24 @@ if ($method === 'POST' || $method === 'GET') {
         case 'get_voters':
             getVoters($db);
             break;
+        case 'get_voter_details':
+            getVoterDetails($db);
+            break;
+        case 'get_all_users':
+            getAllUsers($db);
+            break;
+        case 'get_pending_voters':
+            getPendingVoters($db);
+            break;
+        case 'get_approved_voters':
+            getApprovedVoters($db);
+            break;
+        case 'update_voter_status':
+            updateVoterStatus($db, $request);
+            break;
+        case 'get_all_voters':
+            getAllVoters($db);
+            break;
         default:
             http_response_code(400);
             echo json_encode([
@@ -232,7 +250,7 @@ function linkWallet($db, $request) {
         return;
     }
 
-    // Validation basique de l'adresse Ethereum (commence par 0x et 42 caractères)
+    // Validation de l'adresse Ethereum
     if (!preg_match('/^0x[a-fA-F0-9]{40}$/', $request->wallet_address)) {
         http_response_code(400);
         echo json_encode([
@@ -243,11 +261,30 @@ function linkWallet($db, $request) {
     }
 
     try {
-        // Vérifier si le wallet n'est pas déjà utilisé par un autre utilisateur
-        $query = "SELECT id FROM users WHERE wallet_address = :wallet_address AND id != :user_id";
+        // Vérifier si l'utilisateur a déjà un wallet
+        $query = "SELECT wallet_address FROM users WHERE id = :user_id";
+        $stmt = $db->prepare($query);
+        $stmt->bindParam(":user_id", $_SESSION['user_id']);
+        $stmt->execute();
+        
+        if ($stmt->rowCount() > 0) {
+            $user = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            // SI L'UTILISATEUR A DÉJÀ UN WALLET, EMPÊCHER LE CHANGEMENT
+            if ($user['wallet_address'] && $user['wallet_address'] !== '') {
+                http_response_code(400);
+                echo json_encode([
+                    "success" => false, 
+                    "message" => "Vous avez déjà un wallet lié. Le changement n'est pas autorisé."
+                ]);
+                return;
+            }
+        }
+
+        // Vérifier si le wallet n'est pas déjà utilisé
+        $query = "SELECT id FROM users WHERE wallet_address = :wallet_address";
         $stmt = $db->prepare($query);
         $stmt->bindParam(":wallet_address", $request->wallet_address);
-        $stmt->bindParam(":user_id", $_SESSION['user_id']);
         $stmt->execute();
 
         if ($stmt->rowCount() > 0) {
@@ -271,7 +308,7 @@ function linkWallet($db, $request) {
             http_response_code(200);
             echo json_encode([
                 "success" => true, 
-                "message" => "Wallet lié avec succès"
+                "message" => "Wallet lié avec succès. Vous ne pourrez plus le changer."
             ]);
         } else {
             http_response_code(503);
@@ -300,6 +337,44 @@ function logout() {
     ]);
 }
 
+function getAllVoters($db) {
+    if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
+        http_response_code(403);
+        echo json_encode([
+            "success" => false, 
+            "message" => "Accès refusé"
+        ]);
+        return;
+    }
+
+    try {
+        $query = "SELECT id, username, email, wallet_address, role, is_registered, created_at 
+                  FROM users WHERE role = 'voter' 
+                  ORDER BY 
+                    CASE 
+                        WHEN wallet_address IS NULL OR wallet_address = '' THEN 1 
+                        ELSE 0 
+                    END,
+                    username ASC";
+        $stmt = $db->prepare($query);
+        $stmt->execute();
+
+        $voters = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        http_response_code(200);
+        echo json_encode([
+            "success" => true,
+            "voters" => $voters,
+            "count" => count($voters)
+        ]);
+    } catch(PDOException $e) {
+        http_response_code(500);
+        echo json_encode([
+            "success" => false, 
+            "message" => "Erreur serveur: " . $e->getMessage()
+        ]);
+    }
+}
 // Fonction de vérification de l'authentification
 function checkAuth() {
     if (isset($_SESSION['logged_in']) && $_SESSION['logged_in'] === true) {
@@ -380,6 +455,248 @@ function getVoters($db) {
             "success" => true,
             "voters" => $voters
         ]);
+    } catch(PDOException $e) {
+        http_response_code(500);
+        echo json_encode([
+            "success" => false, 
+            "message" => "Erreur serveur: " . $e->getMessage()
+        ]);
+    }
+}
+
+// Fonction pour récupérer les détails d'un votant par son adresse wallet
+function getVoterDetails($db) {
+    if (!isset($_GET['address'])) {
+        http_response_code(400);
+        echo json_encode([
+            "success" => false, 
+            "message" => "Adresse wallet requise"
+        ]);
+        return;
+    }
+
+    $address = $_GET['address'];
+
+    try {
+        $query = "SELECT id, username, email, wallet_address, role, is_registered, created_at 
+                  FROM users WHERE wallet_address = :address LIMIT 1";
+        $stmt = $db->prepare($query);
+        $stmt->bindParam(":address", $address);
+        $stmt->execute();
+
+        if ($stmt->rowCount() > 0) {
+            $row = $stmt->fetch(PDO::FETCH_ASSOC);
+            
+            http_response_code(200);
+            echo json_encode([
+                "success" => true,
+                "voter" => [
+                    "id" => (int)$row['id'],
+                    "username" => $row['username'],
+                    "email" => $row['email'],
+                    "wallet_address" => $row['wallet_address'],
+                    "role" => $row['role'],
+                    "is_registered" => (bool)$row['is_registered'],
+                    "created_at" => $row['created_at']
+                ]
+            ]);
+        } else {
+            http_response_code(404);
+            echo json_encode([
+                "success" => false, 
+                "message" => "Votant non trouvé"
+            ]);
+        }
+    } catch(PDOException $e) {
+        http_response_code(500);
+        echo json_encode([
+            "success" => false, 
+            "message" => "Erreur serveur: " . $e->getMessage()
+        ]);
+    }
+}
+
+// Fonction pour obtenir tous les utilisateurs (admin seulement)
+function getAllUsers($db) {
+    if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
+        http_response_code(403);
+        echo json_encode([
+            "success" => false, 
+            "message" => "Accès refusé"
+        ]);
+        return;
+    }
+
+    try {
+        $query = "SELECT id, username, email, wallet_address, role, is_registered, created_at 
+                  FROM users ORDER BY role, username";
+        $stmt = $db->prepare($query);
+        $stmt->execute();
+
+        $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        http_response_code(200);
+        echo json_encode([
+            "success" => true,
+            "users" => $users,
+            "count" => count($users)
+        ]);
+    } catch(PDOException $e) {
+        http_response_code(500);
+        echo json_encode([
+            "success" => false, 
+            "message" => "Erreur serveur: " . $e->getMessage()
+        ]);
+    }
+}
+
+// Fonction pour obtenir les votants en attente de validation
+function getPendingVoters($db) {
+    if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
+        http_response_code(403);
+        echo json_encode([
+            "success" => false, 
+            "message" => "Accès refusé"
+        ]);
+        return;
+    }
+
+    try {
+        $query = "SELECT id, username, email, wallet_address, is_registered, created_at 
+                  FROM users WHERE role = 'voter' AND is_registered = 0 
+                  ORDER BY created_at DESC";
+        $stmt = $db->prepare($query);
+        $stmt->execute();
+
+        $voters = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        http_response_code(200);
+        echo json_encode([
+            "success" => true,
+            "voters" => $voters,
+            "count" => count($voters)
+        ]);
+    } catch(PDOException $e) {
+        http_response_code(500);
+        echo json_encode([
+            "success" => false, 
+            "message" => "Erreur serveur: " . $e->getMessage()
+        ]);
+    }
+}
+
+// Fonction pour obtenir les votants approuvés
+function getApprovedVoters($db) {
+    if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
+        http_response_code(403);
+        echo json_encode([
+            "success" => false, 
+            "message" => "Accès refusé"
+        ]);
+        return;
+    }
+
+    try {
+        $query = "SELECT id, username, email, wallet_address, is_registered, created_at 
+                  FROM users WHERE role = 'voter' AND is_registered = 1 
+                  ORDER BY username ASC";
+        $stmt = $db->prepare($query);
+        $stmt->execute();
+
+        $voters = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        http_response_code(200);
+        echo json_encode([
+            "success" => true,
+            "voters" => $voters,
+            "count" => count($voters)
+        ]);
+    } catch(PDOException $e) {
+        http_response_code(500);
+        echo json_encode([
+            "success" => false, 
+            "message" => "Erreur serveur: " . $e->getMessage()
+        ]);
+    }
+}
+
+// Fonction pour mettre à jour le statut d'un votant (admin seulement)
+function updateVoterStatus($db, $request) {
+    if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
+        http_response_code(403);
+        echo json_encode([
+            "success" => false, 
+            "message" => "Accès refusé"
+        ]);
+        return;
+    }
+
+    if (!isset($request->voter_id) || !isset($request->status)) {
+        http_response_code(400);
+        echo json_encode([
+            "success" => false, 
+            "message" => "ID du votant et statut requis"
+        ]);
+        return;
+    }
+
+    // Validation du statut
+    $valid_statuses = ['approved', 'rejected', 'pending'];
+    if (!in_array($request->status, $valid_statuses)) {
+        http_response_code(400);
+        echo json_encode([
+            "success" => false, 
+            "message" => "Statut invalide. Options: approved, rejected, pending"
+        ]);
+        return;
+    }
+
+    try {
+        // Déterminer la valeur is_registered en fonction du statut
+        $is_registered = ($request->status === 'approved') ? 1 : 0;
+        
+        // Pour le statut 'rejected', on pourrait aussi ajouter un champ spécifique
+        // Pour l'instant, nous utilisons seulement is_registered
+        
+        $query = "UPDATE users SET is_registered = :is_registered WHERE id = :voter_id AND role = 'voter'";
+        $stmt = $db->prepare($query);
+        $stmt->bindParam(":is_registered", $is_registered, PDO::PARAM_INT);
+        $stmt->bindParam(":voter_id", $request->voter_id, PDO::PARAM_INT);
+
+        if ($stmt->execute()) {
+            if ($stmt->rowCount() > 0) {
+                // Récupérer les infos mises à jour
+                $query = "SELECT username, email, wallet_address FROM users WHERE id = :voter_id";
+                $stmt = $db->prepare($query);
+                $stmt->bindParam(":voter_id", $request->voter_id, PDO::PARAM_INT);
+                $stmt->execute();
+                $voter = $stmt->fetch(PDO::FETCH_ASSOC);
+                
+                http_response_code(200);
+                echo json_encode([
+                    "success" => true,
+                    "message" => "Statut du votant mis à jour avec succès",
+                    "voter" => [
+                        "id" => $request->voter_id,
+                        "username" => $voter['username'],
+                        "status" => $request->status,
+                        "is_registered" => $is_registered
+                    ]
+                ]);
+            } else {
+                http_response_code(404);
+                echo json_encode([
+                    "success" => false, 
+                    "message" => "Votant non trouvé ou non modifié"
+                ]);
+            }
+        } else {
+            http_response_code(503);
+            echo json_encode([
+                "success" => false, 
+                "message" => "Erreur lors de la mise à jour"
+            ]);
+        }
     } catch(PDOException $e) {
         http_response_code(500);
         echo json_encode([

@@ -15,7 +15,7 @@ $abiJson = file_get_contents($abiPath);
 $abi = json_decode($abiJson, true);
 
 // Adresse du contrat
-$contractAddress = "0xf48Dc7241Fc5c0bd7554BBc161B81A0c7772C2c3";
+$contractAddress = " ";
 
 echo json_encode([
     "address" => $contractAddress,
